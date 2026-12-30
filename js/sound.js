@@ -107,3 +107,4 @@
                 this.playNoise(0.05, 320, 0.05, 'lowpass');
             }
         }
+export const sound = new SoundEngine();
