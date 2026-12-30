@@ -69,7 +69,16 @@ export function spawnEnemy() {
         wanderTimer: 1 + Math.random() * 3
     };
     hitMesh.userData.enemy = enemy;
-    state.enemies.push(enemy);
+    state.enemies.push({
+    group,
+    hitMesh,
+    hp: 70,
+    speed: 4.4 + Math.random() * 1.6,
+    aggroed: false,
+    wanderAngle: Math.random() * Math.PI * 2,
+    wanderTimer: Math.random() * 3,
+    attackCooldown: 0
+});
 }
 
 export function spawnLoot(pos) {
