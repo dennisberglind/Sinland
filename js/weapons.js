@@ -1,4 +1,3 @@
-
 import {
     camera, worldGroup, bricksGroup,
     state, player
@@ -123,4 +122,90 @@ export function switchSlot(index) {
     }
 
     for (let i = 0; i < 4; i++) {
-        const el = document.getElementById(
+        const el = document.getElementById(`slot-${i}`);
+        el.classList.remove('active', 'active-build');
+        if (i === state.currentSlot) {
+            el.classList.add(isBuild ? 'active-build' : 'active');
+        }
+    }
+    updateHUD(weapons);
+}
+
+export function startReload() {
+    const w = weapons[state.currentSlot];
+    if (w.type !== 'gun' || state.isReloading || w.mag >= w.magSize || w.reserve <= 0) return;
+    state.isReloading = true;
+    sound.reload();
+    document.getElementById('reload-hint').textContent = 'Reloading...';
+    setTimeout(() => {
+        if (!state.isReloading) return;
+        const needed = w.magSize - w.mag;
+        const take = Math.min(needed, w.reserve);
+        w.mag += take;
+        w.reserve -= take;
+        state.isReloading = false;
+        updateHUD(weapons);
+    }, w.reloadTime * 1000);
+}
+
+export function handlePrimaryAction() {
+    if (state.fireCooldown > 0 || state.isReloading) return;
+    const w = weapons[state.currentSlot];
+
+    if (w.type === 'build') {
+        const info = getAimBuildInfo();
+        if (info) {
+            placeBrickAt(info.gx, info.gy, info.gz, spawnParticles, () => updateHUD(weapons));
+            state.fireCooldown = w.fireRate;
+        }
+        return;
+    }
+
+    if (w.mag <= 0) {
+        startReload();
+        return;
+    }
+
+    w.mag--;
+    state.fireCooldown = w.fireRate;
+    player.recoilOffset = Math.min(0.18, player.recoilOffset + w.recoil);
+    player.pitch += w.recoil * 0.25;
+
+    if (w.id === 'pistol') sound.shootPistol();
+    else if (w.id === 'shotgun') sound.shootShotgun();
+    else if (w.id === 'rifle') sound.shootRifle();
+
+    muzzleFlash.visible = true;
+    muzzleFlash.position.set(0, 0.02, w.id === 'pistol' ? -0.22 : -0.58);
+    state.muzzleTimer = 0.045;
+
+    const enemyMeshes = state.enemies.map(e => e.hitMesh);
+    let hitSomething = false;
+
+    for (let p = 0; p < w.pellets; p++) {
+        const sx = (Math.random() - 0.5) * w.spread;
+        const sy = (Math.random() - 0.5) * w.spread;
+        raycaster.setFromCamera(new THREE.Vector2(sx, sy), camera);
+        raycaster.far = w.range;
+
+        const hits = raycaster.intersectObjects([...enemyMeshes, ...bricksGroup.children, ...worldGroup.children], false);
+        if (hits.length > 0) {
+            const hit = hits[0];
+            if (hit.object.userData.enemy) {
+                damageEnemy(hit.object.userData.enemy, w.damage, hit.point, raycaster.ray.direction, () => updateHUD(weapons));
+                hitSomething = true;
+            } else {
+                spawnParticles(hit.point, 0xe2e8f0, 4);
+            }
+        }
+    }
+    raycaster.far = Infinity;
+
+    if (hitSomething) {
+        const ch = document.getElementById('crosshair');
+        ch.classList.add('hit');
+        setTimeout(() => ch.classList.remove('hit'), 100);
+    }
+
+    updateHUD(weapons);
+}
