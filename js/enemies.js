@@ -162,6 +162,10 @@ function moveEnemyWithCollision(pos, dx, dz, colliders) {
         }
     }
 }
+
+const AGGRO_RANGE = 28;
+const LEASH_RANGE = 42; // Slightly larger than AGGRO_RANGE to prevent state flickering
+
 export function updateEnemies(dt, updateHUD) {
     const colliders = getEnemyColliders();
 
@@ -170,10 +174,17 @@ export function updateEnemies(dt, updateHUD) {
         const toPlayer = new THREE.Vector3(player.pos.x - pos.x, 0, player.pos.z - pos.z);
         const dist = toPlayer.length();
 
+        // Enter aggro when close; drop aggro once the player escapes past the leash
+        if (!e.aggroed && dist <= AGGRO_RANGE) {
+            e.aggroed = true;
+        } else if (e.aggroed && dist > LEASH_RANGE) {
+            e.aggroed = false;
+        }
+
         let dx = 0;
         let dz = 0;
 
-        if (dist < 48) {
+        if (e.aggroed && dist > 0.001) {
             toPlayer.normalize();
             dx = toPlayer.x * e.speed * dt;
             dz = toPlayer.z * e.speed * dt;
@@ -188,6 +199,7 @@ export function updateEnemies(dt, updateHUD) {
             dz = Math.cos(e.wanderAngle) * (e.speed * 0.45) * dt;
             e.group.rotation.y = e.wanderAngle;
         }
+        }
 
         moveEnemyWithCollision(pos, dx, dz, colliders);
 
@@ -196,7 +208,7 @@ export function updateEnemies(dt, updateHUD) {
         pos.y = getTerrainHeight(pos.x, pos.z);
 
         e.attackCooldown = Math.max(0, e.attackCooldown - dt);
-        if (dist < 2.2 && Math.abs(player.pos.y - PLAYER_HEIGHT - pos.y) < 2.6 && e.attackCooldown <= 0) {
+        if (e.aggroed && dist < 2.2 && Math.abs(player.pos.y - PLAYER_HEIGHT - pos.y) < 2.6 && e.attackCooldown <= 0) {
             e.attackCooldown = 0.9;
             player.health = Math.max(0, player.health - 12);
             sound.playerHurt();
