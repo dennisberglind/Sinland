@@ -164,61 +164,82 @@ function moveEnemyWithCollision(pos, dx, dz, colliders) {
 }
 
 const AGGRO_RANGE = 28;
-const LEASH_RANGE = 42; // Slightly larger than AGGRO_RANGE to prevent state flickering
+const LEASH_RANGE = 42;
+const ATTACK_RANGE = 2.2;
+const ATTACK_VERTICAL_TOLERANCE = 2.2;
 
 export function updateEnemies(dt, updateHUD) {
     const colliders = getEnemyColliders();
+    const playerFeetY = player.pos.y - PLAYER_HEIGHT;
 
     for (const e of state.enemies) {
-        const pos = e.group.position;
-        const toPlayer = new THREE.Vector3(player.pos.x - pos.x, 0, player.pos.z - pos.z);
-        const dist = toPlayer.length();
+        if (typeof e.aggroed !== 'boolean') e.aggroed = false;
 
-        // Enter aggro when close; drop aggro once the player escapes past the leash
-        if (!e.aggroed && dist <= AGGRO_RANGE) {
+        const pos = e.group.position;
+        const dxToPlayer = player.pos.x - pos.x;
+        const dzToPlayer = player.pos.z - pos.z;
+        const horizDist = Math.hypot(dxToPlayer, dzToPlayer);
+
+        // 1. Update aggro state with hysteresis
+        if (!e.aggroed && horizDist <= AGGRO_RANGE) {
             e.aggroed = true;
-        } else if (e.aggroed && dist > LEASH_RANGE) {
+        } else if (e.aggroed && horizDist > LEASH_RANGE) {
             e.aggroed = false;
         }
 
-        let dx = 0;
-        let dz = 0;
+        // 2. Movement
+        let moveX = 0;
+        let moveZ = 0;
 
-        if (e.aggroed && dist > 0.001) {
-            toPlayer.normalize();
-            dx = toPlayer.x * e.speed * dt;
-            dz = toPlayer.z * e.speed * dt;
-            e.group.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+        if (e.aggroed && horizDist > 0.001) {
+            const nx = dxToPlayer / horizDist;
+            const nz = dzToPlayer / horizDist;
+            moveX = nx * e.speed * dt;
+            moveZ = nz * e.speed * dt;
+            e.group.rotation.y = Math.atan2(nx, nz);
         } else {
-            e.wanderTimer -= dt;
+            e.wanderTimer = (e.wanderTimer ?? 0) - dt;
             if (e.wanderTimer <= 0) {
                 e.wanderAngle = Math.random() * Math.PI * 2;
                 e.wanderTimer = 2 + Math.random() * 3;
             }
-            dx = Math.sin(e.wanderAngle) * (e.speed * 0.45) * dt;
-            dz = Math.cos(e.wanderAngle) * (e.speed * 0.45) * dt;
+            moveX = Math.sin(e.wanderAngle) * (e.speed * 0.45) * dt;
+            moveZ = Math.cos(e.wanderAngle) * (e.speed * 0.45) * dt;
             e.group.rotation.y = e.wanderAngle;
         }
-        }
 
-        moveEnemyWithCollision(pos, dx, dz, colliders);
+        moveEnemyWithCollision(pos, moveX, moveZ, colliders);
 
         pos.x = Math.max(-HALF_WORLD + 6, Math.min(HALF_WORLD - 6, pos.x));
         pos.z = Math.max(-HALF_WORLD + 6, Math.min(HALF_WORLD - 6, pos.z));
         pos.y = getTerrainHeight(pos.x, pos.z);
 
-        e.attackCooldown = Math.max(0, e.attackCooldown - dt);
-        if (e.aggroed && dist < 2.2 && Math.abs(player.pos.y - PLAYER_HEIGHT - pos.y) < 2.6 && e.attackCooldown <= 0) {
+        // 3. Recompute actual post-move distance before attacking
+        const afterDist = Math.hypot(player.pos.x - pos.x, player.pos.z - pos.z);
+        const verticalDiff = Math.abs(playerFeetY - pos.y);
+
+        e.attackCooldown = Math.max(0, (e.attackCooldown ?? 0) - dt);
+
+        if (
+            e.aggroed === true &&
+            afterDist <= ATTACK_RANGE &&
+            verticalDiff <= ATTACK_VERTICAL_TOLERANCE &&
+            e.attackCooldown <= 0
+        ) {
             e.attackCooldown = 0.9;
             player.health = Math.max(0, player.health - 12);
             sound.playerHurt();
+
             const flash = document.getElementById('damage-flash');
-            flash.style.opacity = '1';
-            setTimeout(() => flash.style.opacity = '0', 140);
+            if (flash) {
+                flash.style.opacity = '1';
+                setTimeout(() => { flash.style.opacity = '0'; }, 140);
+            }
             updateHUD();
 
             if (player.health <= 0) {
-                document.getElementById('final-kills').textContent = state.kills;
+                const finalKills = document.getElementById('final-kills');
+                if (finalKills) finalKills.textContent = state.kills;
                 document.exitPointerLock?.();
                 setScreen('gameover');
             }
