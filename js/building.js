@@ -74,7 +74,18 @@ export function placeBrickAt(gx, gy, gz, spawnParticles, updateHUD) {
     sound.placeBrick();
     spawnParticles(new THREE.Vector3(wx, wy, wz), 0xd97706, 6);
     updateHUD();
-}
-
+    }
 export function removeAimedBrick(spawnParticles, updateHUD) {
-    raycaster.
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    const hits = raycaster.intersectObjects(bricksGroup.children, false);
+    if (hits.length > 0 && hits[0].distance <= 14) {
+        const brick = hits[0].object;
+        const key = brick.userData.key;
+        bricksGroup.remove(brick);
+        state.brickMap.delete(key);
+        state.playerBricks++;
+        sound.removeBrick();
+        spawnParticles(brick.position.clone(), 0xb94a3e, 8);
+        updateHUD();
+    }
+}
