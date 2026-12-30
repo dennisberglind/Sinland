@@ -1,13 +1,13 @@
 
-        let worldSeed = Math.floor(Math.random() * 9000) + 1000;
+        export let worldSeed = Math.floor(Math.random() * 9000) + 1000;
         let rngState = worldSeed;
 
-        function seedRandom(s) {
+        export function seedRandom(s) {
             rngState = s % 2147483647;
             if (rngState <= 0) rngState += 2147483646;
         }
 
-        function rand() {
+        export function rand() {
             rngState = (rngState * 16807) % 2147483647;
             return (rngState - 1) / 2147483646;
         }
@@ -18,7 +18,7 @@
             return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
         }
 
-        function valueNoise2D(x, z, seed) {
+        export function valueNoise2D(x, z, seed) {
             const ix = Math.floor(x);
             const iz = Math.floor(z);
             const fx = x - ix;
@@ -32,4 +32,12 @@
             const d = hash2D(ix + 1, iz + 1, seed);
 
             return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+        }
+        export function getTerrainHeight(x, z) {
+            const n1 = valueNoise2D(x * 0.015, z * 0.015) * 14;
+            const n2 = valueNoise2D(x * 0.05 + 100, z * 0.05 + 100) * 3.5;
+            const n3 = valueNoise2D(x * 0.14 - 50, z * 0.14 - 50) * 1.1;
+            const distFromCenter = Math.hypot(x, z);
+            const flatten = Math.min(1, Math.max(0, (distFromCenter - 10) / 28));
+            return (n1 + n2 + n3 - 6.5) * (0.25 + 0.75 * flatten);
         }
