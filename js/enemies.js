@@ -1,7 +1,7 @@
 
 import {
     enemiesGroup, lootGroup, particlesGroup,
-    HALF_WORLD, PLAYER_HEIGHT,
+    HALF_WORLD, BRICK_SIZE, PLAYER_HEIGHT,
     state, player
 } from './state.js';
 import { getTerrainHeight } from './noise.js';
@@ -101,17 +101,73 @@ export function damageEnemy(enemy, dmg, hitPoint, dir, updateHUD) {
         setTimeout(() => { if (state.enemies.length < 14) spawnEnemy(); }, 3500);
     }
 }
+const ENEMY_RADIUS = 0.65;
+const ENEMY_HEIGHT = 2.2;
 
+function getEnemyColliders() {
+    const all = [...state.staticColliders];
+    state.brickMap.forEach((mesh) => {
+        const p = mesh.position;
+        all.push({
+            minX: p.x - BRICK_SIZE / 2, maxX: p.x + BRICK_SIZE / 2,
+            minY: p.y - BRICK_SIZE / 2, maxY: p.y + BRICK_SIZE / 2,
+            minZ: p.z - BRICK_SIZE / 2, maxZ: p.z + BRICK_SIZE / 2
+        });
+    });
+    return all;
+}
+
+function moveEnemyWithCollision(pos, dx, dz, colliders) {
+    const feetY = pos.y;
+    const headY = pos.y + ENEMY_HEIGHT;
+
+    // Move X & resolve
+    pos.x += dx;
+    for (const c of colliders) {
+        if (
+            feetY < c.maxY - 0.3 &&
+            headY > c.minY + 0.1 &&
+            pos.z + ENEMY_RADIUS > c.minZ &&
+            pos.z - ENEMY_RADIUS < c.maxZ &&
+            pos.x + ENEMY_RADIUS > c.minX &&
+            pos.x - ENEMY_RADIUS < c.maxX
+        ) {
+            if (dx > 0) pos.x = c.minX - ENEMY_RADIUS;
+            else if (dx < 0) pos.x = c.maxX + ENEMY_RADIUS;
+        }
+    }
+
+    // Move Z & resolve
+    pos.z += dz;
+    for (const c of colliders) {
+        if (
+            feetY < c.maxY - 0.3 &&
+            headY > c.minY + 0.1 &&
+            pos.x + ENEMY_RADIUS > c.minX &&
+            pos.x - ENEMY_RADIUS < c.maxX &&
+            pos.z + ENEMY_RADIUS > c.minZ &&
+            pos.z - ENEMY_RADIUS < c.maxZ
+        ) {
+            if (dz > 0) pos.z = c.minZ - ENEMY_RADIUS;
+            else if (dz < 0) pos.z = c.maxZ + ENEMY_RADIUS;
+        }
+    }
+}
 export function updateEnemies(dt, updateHUD) {
+    const colliders = getEnemyColliders();
+
     for (const e of state.enemies) {
         const pos = e.group.position;
         const toPlayer = new THREE.Vector3(player.pos.x - pos.x, 0, player.pos.z - pos.z);
         const dist = toPlayer.length();
 
+        let dx = 0;
+        let dz = 0;
+
         if (dist < 48) {
             toPlayer.normalize();
-            pos.x += toPlayer.x * e.speed * dt;
-            pos.z += toPlayer.z * e.speed * dt;
+            dx = toPlayer.x * e.speed * dt;
+            dz = toPlayer.z * e.speed * dt;
             e.group.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
         } else {
             e.wanderTimer -= dt;
@@ -119,10 +175,12 @@ export function updateEnemies(dt, updateHUD) {
                 e.wanderAngle = Math.random() * Math.PI * 2;
                 e.wanderTimer = 2 + Math.random() * 3;
             }
-            pos.x += Math.sin(e.wanderAngle) * (e.speed * 0.45) * dt;
-            pos.z += Math.cos(e.wanderAngle) * (e.speed * 0.45) * dt;
+            dx = Math.sin(e.wanderAngle) * (e.speed * 0.45) * dt;
+            dz = Math.cos(e.wanderAngle) * (e.speed * 0.45) * dt;
             e.group.rotation.y = e.wanderAngle;
         }
+
+        moveEnemyWithCollision(pos, dx, dz, colliders);
 
         pos.x = Math.max(-HALF_WORLD + 6, Math.min(HALF_WORLD - 6, pos.x));
         pos.z = Math.max(-HALF_WORLD + 6, Math.min(HALF_WORLD - 6, pos.z));
