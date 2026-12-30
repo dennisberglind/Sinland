@@ -80,4 +80,107 @@ export function spawnLoot(pos) {
         new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.4 })
     );
     mesh.position.set(pos.x, getTerrainHeight(pos.x, pos.z) + 0.8, pos.z);
-    lootGroup.add(mesh
+    lootGroup.add(mesh);
+    state.lootDrops.push({ mesh, type: isHealth ? 'health' : 'bricks', life: 25 });
+}
+
+export function damageEnemy(enemy, dmg, hitPoint, dir, updateHUD) {
+    enemy.hp -= dmg;
+    enemy.group.position.addScaledVector(new THREE.Vector3(dir.x, 0, dir.z).normalize(), 0.45);
+    sound.enemyHit();
+    spawnParticles(hitPoint, 0xff2a55, 6);
+
+    if (enemy.hp <= 0) {
+        sound.enemyDie();
+        spawnParticles(enemy.group.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xff2a55, 14);
+        spawnLoot(enemy.group.position.clone());
+        enemiesGroup.remove(enemy.group);
+        state.enemies = state.enemies.filter(e => e !== enemy);
+        state.kills++;
+        updateHUD();
+        setTimeout(() => { if (state.enemies.length < 14) spawnEnemy(); }, 3500);
+    }
+}
+
+export function updateEnemies(dt, updateHUD) {
+    for (const e of state.enemies) {
+        const pos = e.group.position;
+        const toPlayer = new THREE.Vector3(player.pos.x - pos.x, 0, player.pos.z - pos.z);
+        const dist = toPlayer.length();
+
+        if (dist < 48) {
+            toPlayer.normalize();
+            pos.x += toPlayer.x * e.speed * dt;
+            pos.z += toPlayer.z * e.speed * dt;
+            e.group.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+        } else {
+            e.wanderTimer -= dt;
+            if (e.wanderTimer <= 0) {
+                e.wanderAngle = Math.random() * Math.PI * 2;
+                e.wanderTimer = 2 + Math.random() * 3;
+            }
+            pos.x += Math.sin(e.wanderAngle) * (e.speed * 0.45) * dt;
+            pos.z += Math.cos(e.wanderAngle) * (e.speed * 0.45) * dt;
+            e.group.rotation.y = e.wanderAngle;
+        }
+
+        pos.x = Math.max(-HALF_WORLD + 6, Math.min(HALF_WORLD - 6, pos.x));
+        pos.z = Math.max(-HALF_WORLD + 6, Math.min(HALF_WORLD - 6, pos.z));
+        pos.y = getTerrainHeight(pos.x, pos.z);
+
+        e.attackCooldown = Math.max(0, e.attackCooldown - dt);
+        if (dist < 2.2 && Math.abs(player.pos.y - PLAYER_HEIGHT - pos.y) < 2.6 && e.attackCooldown <= 0) {
+            e.attackCooldown = 0.9;
+            player.health = Math.max(0, player.health - 12);
+            sound.playerHurt();
+            const flash = document.getElementById('damage-flash');
+            flash.style.opacity = '1';
+            setTimeout(() => flash.style.opacity = '0', 140);
+            updateHUD();
+
+            if (player.health <= 0) {
+                document.getElementById('final-kills').textContent = state.kills;
+                document.exitPointerLock?.();
+                setScreen('gameover');
+            }
+        }
+    }
+}
+
+export function updateLootAndParticles(dt, updateHUD) {
+    for (let i = state.lootDrops.length - 1; i >= 0; i--) {
+        const l = state.lootDrops[i];
+        l.life -= dt;
+        l.mesh.rotation.y += dt * 2.5;
+        if (l.mesh.position.distanceTo(player.pos) < 2.6) {
+            sound.pickup();
+            if (l.type === 'health') {
+                player.health = Math.min(player.maxHealth, player.health + 25);
+                const hf = document.getElementById('heal-flash');
+                hf.style.opacity = '1';
+                setTimeout(() => hf.style.opacity = '0', 220);
+            } else {
+                state.playerBricks += 25;
+            }
+            lootGroup.remove(l.mesh);
+            state.lootDrops.splice(i, 1);
+            updateHUD();
+            continue;
+        }
+        if (l.life <= 0) {
+            lootGroup.remove(l.mesh);
+            state.lootDrops.splice(i, 1);
+        }
+    }
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.life -= dt;
+        p.vel.y -= 18 * dt;
+        p.mesh.position.addScaledVector(p.vel, dt);
+        if (p.life <= 0) {
+            particlesGroup.remove(p.mesh);
+            state.particles.splice(i, 1);
+        }
+    }
+}
