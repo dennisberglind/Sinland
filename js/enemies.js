@@ -99,17 +99,22 @@ export function damageEnemy(enemy, dmg, hitPoint, dir, updateHUD) {
     sound.enemyHit();
     spawnParticles(hitPoint, 0xff2a55, 6);
 
-    if (enemy.hp <= 0) {
+if (enemy.hp <= 0) {
+        enemy.dead = true;
         sound.enemyDie();
         spawnParticles(enemy.group.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xff2a55, 14);
         spawnLoot(enemy.group.position.clone());
+        if (enemy.hitMesh) {
+            enemy.hitMesh.userData.enemy = null;
+            enemy.hitMesh.visible = false;
+        }
         enemiesGroup.remove(enemy.group);
-        state.enemies = state.enemies.filter(e => e !== enemy);
+        state.enemies = state.enemies.filter(e => e !== enemy && !e.dead);
         state.kills++;
         updateHUD();
         setTimeout(() => { if (state.enemies.length < 14) spawnEnemy(); }, 3500);
     }
-}
+  }
 const ENEMY_RADIUS = 0.65;
 const ENEMY_HEIGHT = 2.2;
 
@@ -173,7 +178,7 @@ export function updateEnemies(dt, updateHUD) {
     const playerFeetY = player.pos.y - PLAYER_HEIGHT;
 
     for (const e of state.enemies) {
-        if (typeof e.aggroed !== 'boolean') e.aggroed = false;
+   if (e.dead || e.hp <= 0) continue;
 
         const pos = e.group.position;
         const dxToPlayer = player.pos.x - pos.x;
