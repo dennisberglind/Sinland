@@ -215,3 +215,5 @@ let hitSomething = false;
     }
 
     updateHUD(weapons);
+}
+    }
