@@ -212,5 +212,4 @@ const liveEnemyMeshes = state.enemies
         ch.classList.add('hit');
         setTimeout(() => ch.classList.remove('hit'), 100);
     }
-
     updateHUD(weapons);
