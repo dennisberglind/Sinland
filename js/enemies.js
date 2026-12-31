@@ -177,10 +177,16 @@ export function updateEnemies(dt, updateHUD) {
     const colliders = getEnemyColliders();
     const playerFeetY = player.pos.y - PLAYER_HEIGHT;
 
-    for (const e of state.enemies) {
-   if (e.dead || e.hp <= 0) continue;
+    for (let i = state.enemies.length - 1; i >= 0; i--) {
+        const e = state.enemies[i];
+        if (!e || e.dead || e.hp <= 0 || e.group?.parent !== enemiesGroup) {
+            state.enemies.splice(i, 1);
+            continue;
+        }
 
         const pos = e.group.position;
+   if (e.dead || e.hp <= 0) continue;
+
         const dxToPlayer = player.pos.x - pos.x;
         const dzToPlayer = player.pos.z - pos.z;
         const horizDist = Math.hypot(dxToPlayer, dzToPlayer);
