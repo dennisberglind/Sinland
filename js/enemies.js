@@ -185,8 +185,6 @@ export function updateEnemies(dt, updateHUD) {
         }
 
         const pos = e.group.position;
-   if (e.dead || e.hp <= 0) continue;
-
         const dxToPlayer = player.pos.x - pos.x;
         const dzToPlayer = player.pos.z - pos.z;
         const horizDist = Math.hypot(dxToPlayer, dzToPlayer);
@@ -233,10 +231,20 @@ export function updateEnemies(dt, updateHUD) {
 
         if (
             e.aggroed === true &&
+            e.group.visible !== false &&
             afterDist <= ATTACK_RANGE &&
             verticalDiff <= ATTACK_VERTICAL_TOLERANCE &&
             e.attackCooldown <= 0
         ) {
+            console.warn('MELEE HIT', {
+                index: i,
+                hp: e.hp,
+                dead: e.dead,
+                dist: Number(afterDist.toFixed(2)),
+                enemyPos: pos.toArray().map(n => Number(n.toFixed(1))),
+                playerPos: [player.pos.x, player.pos.y, player.pos.z].map(n => Number(n.toFixed(1)))
+            });
+
             e.attackCooldown = 0.9;
             player.health = Math.max(0, player.health - 12);
             sound.playerHurt();
