@@ -214,4 +214,3 @@ const liveEnemyMeshes = state.enemies
     }
 
     updateHUD(weapons);
-}
