@@ -188,23 +188,24 @@ export function handlePrimaryAction() {
         raycaster.setFromCamera(new THREE.Vector2(sx, sy), camera);
         raycaster.far = w.range;
 
-const liveEnemyMeshes = state.enemies
-            .filter(e => !e.dead && e.hp > 0 && e.hitMesh)
-            .map(e => e.hitMesh);
+let hitSomething = false;
 
-        const hits = raycaster.intersectObjects([...liveEnemyMeshes, ...bricksGroup.children, ...worldGroup.children], false);
-        if (hits.length > 0) {
-            const hit = hits[0];
-            const enemy = hit.object.userData.enemy;
-            if (enemy && !enemy.dead && enemy.hp > 0 && state.enemies.includes(enemy)) {
-                damageEnemy(enemy, w.damage, hit.point, raycaster.ray.direction, () => updateHUD(weapons));
-                hitSomething = true;
-            } else if (!enemy) {
-                spawnParticles(hit.point, 0xe2e8f0, 4);
-            }
-            }
+    const liveEnemyMeshes = state.enemies
+        .filter(e => !e.dead && e.hp > 0 && e.hitMesh)
+        .map(e => e.hitMesh);
+
+    const hits = raycaster.intersectObjects([...liveEnemyMeshes, ...bricksGroup.children, ...worldGroup.children], false);
+    if (hits.length > 0) {
+        const hit = hits[0];
+        const enemy = hit.object.userData.enemy;
+        if (enemy && !enemy.dead && enemy.hp > 0 && state.enemies.includes(enemy)) {
+            damageEnemy(enemy, w.damage, hit.point, raycaster.ray.direction, () => updateHUD(weapons));
+            hitSomething = true;
+        } else if (!enemy) {
+            spawnParticles(hit.point, 0xe2e8f0, 4);
         }
     }
+
     raycaster.far = Infinity;
 
     if (hitSomething) {
@@ -212,4 +213,5 @@ const liveEnemyMeshes = state.enemies
         ch.classList.add('hit');
         setTimeout(() => ch.classList.remove('hit'), 100);
     }
+
     updateHUD(weapons);
